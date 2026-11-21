@@ -1,13 +1,13 @@
 // The shared, mutable sim state features read/write during the fixed step — the
 // ONLY channel besides events. Borrows the scene, owns the weather fields.
 
-// Links aether::scene_core, so this sim layer reaches no renderer and no bgfx —
+// Links aether::scene, so this sim layer reaches no renderer and no bgfx —
 // checked by game_sim_layers_link_scene_core, not just intended.
 #pragma once
 
 #include "aether/core/math/vec.hpp"
 #include "aether/core/types.hpp"
-#include "aether/scene_core/scene.hpp"
+#include "aether/scene/scene.hpp"
 #include "aether/surface/wetness_field.hpp"
 #include "aether/worldsim/environment.hpp"
 #include "aether/worldsim/wind_field.hpp"

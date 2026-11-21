@@ -4,6 +4,7 @@
 #include <string>
 
 #include "aether/app/android_host.hpp"
+#include "aether/app/config_keys.hpp"
 #include "aether/core/config.hpp"
 #include "aether/core/log.hpp"
 #include "coin_rush.hpp"
@@ -28,7 +29,7 @@ extern "C" void android_main(struct android_app* app) {
   const std::string shaders = *staged + "/shaders";
 
   Config config = app::LoadAppConfig(assets);
-  config.Set("asset_dir", assets);
+  config.Set(app::keys::kAssetDir, assets);
 
   const auto result = app::RunAndroid(
       app, std::make_unique<CoinRushGame>(0, "", "", shaders), config);

@@ -2,8 +2,8 @@
 // progression) runs in GameWorld with NO device — proving the sim is headless.
 #include <doctest/doctest.h>
 
-#include "aether/scene_core/collider_component.hpp"
-#include "aether/scene_core/scene.hpp"
+#include "aether/collision/collider_component.hpp"
+#include "aether/scene/scene.hpp"
 #include "cr/features/coins/system.hpp"
 #include "cr/features/movement/system.hpp"
 #include "cr/features/progression/system.hpp"
@@ -23,8 +23,8 @@ TEST_CASE("headless sim: movement→coins→progression tallies a pickup") {
   // A wide solid floor just below the player.
   const scene::NodeId floor = scene.CreateNode(root);
   scene.SetLocalTransform(floor, Transform{.position = Vec3{0.0f, 0.0f, 0.0f}});
-  auto* fc = scene.AddComponent<scene::ColliderComponent>(floor);
-  fc->kind = scene::ShapeKind::kBox;
+  auto* fc = scene.AddComponent<collision::ColliderComponent>(floor);
+  fc->kind = collision::ShapeKind::kBox;
   fc->half_extents = Vec2{400.0f, 8.0f};
   fc->layer = kWall;
 
@@ -39,8 +39,8 @@ TEST_CASE("headless sim: movement→coins→progression tallies a pickup") {
   scene.SetLocalTransform(
       coin,
       Transform{.position = Vec3{0.0f, 8.0f + game::kPlayerRadius, 0.0f}});
-  auto* cc = scene.AddComponent<scene::ColliderComponent>(coin);
-  cc->kind = scene::ShapeKind::kCircle;
+  auto* cc = scene.AddComponent<collision::ColliderComponent>(coin);
+  cc->kind = collision::ShapeKind::kCircle;
   cc->radius = 8.0f;
   cc->layer = kCoin;
   cc->trigger = true;

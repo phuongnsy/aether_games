@@ -1,12 +1,12 @@
 {
-  "window": {
-    "title": "aether - Coin Rush"
+  "Window": {
+    "Title": "aether - Coin Rush"
   },
-  "reference_size": 720,
-  "clear_color": "#140f1e",
-  "splash": {
-    "enabled": true,
-    "preset": "cinematic",
-    "seconds": 2.0
+  "ReferenceSize": 720,
+  "ClearColor": "#140f1e",
+  "Splash": {
+    "Enabled": true,
+    "Preset": "cinematic",
+    "Seconds": 2.0
   }
 }

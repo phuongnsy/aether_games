@@ -4,8 +4,8 @@
 
 #include <vector>
 
-#include "aether/scene_core/collider_component.hpp"
-#include "aether/scene_core/scene.hpp"
+#include "aether/collision/collider_component.hpp"
+#include "aether/scene/scene.hpp"
 #include "cr/features/coins/system.hpp"
 #include "cr/features/movement/system.hpp"
 #include "cr/features/progression/system.hpp"
@@ -34,8 +34,8 @@ Outcome RunScript(const std::vector<game::LatchedInput>& script) {
 
   const scene::NodeId floor = scene.CreateNode(root);
   scene.SetLocalTransform(floor, Transform{.position = Vec3{0.0f, 0.0f, 0.0f}});
-  auto* fc = scene.AddComponent<scene::ColliderComponent>(floor);
-  fc->kind = scene::ShapeKind::kBox;
+  auto* fc = scene.AddComponent<collision::ColliderComponent>(floor);
+  fc->kind = collision::ShapeKind::kBox;
   fc->half_extents = Vec2{1000.0f, 8.0f};
   fc->layer = kWall;
 
@@ -43,8 +43,8 @@ Outcome RunScript(const std::vector<game::LatchedInput>& script) {
   for (const F32 x : {60.0f, 140.0f}) {  // coins along the rightward run
     const scene::NodeId c = scene.CreateNode(root);
     scene.SetLocalTransform(c, Transform{.position = Vec3{x, feet, 0.0f}});
-    auto* cc = scene.AddComponent<scene::ColliderComponent>(c);
-    cc->kind = scene::ShapeKind::kCircle;
+    auto* cc = scene.AddComponent<collision::ColliderComponent>(c);
+    cc->kind = collision::ShapeKind::kCircle;
     cc->radius = 8.0f;
     cc->layer = kCoin;
     cc->trigger = true;

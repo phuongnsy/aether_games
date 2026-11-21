@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "aether/app/app.hpp"
+#include "aether/app/game_flow.hpp"
 #include "aether/audio/audio_system.hpp"
 #include "aether/core/math/vec.hpp"
 #include "aether/core/render_frame.hpp"
@@ -20,11 +21,9 @@
 #include "aether/resources/font.hpp"
 #include "aether/resources/resource_handle.hpp"
 #include "aether/resources/texture.hpp"
-#include "aether/scene/sprite_component.hpp"
-#include "aether/scene_core/scene.hpp"
+#include "aether/scene/scene.hpp"
 #include "aether/ui/context.hpp"
-#include "aether/ui/screen.hpp"
-#include "aether/ui/transition.hpp"
+#include "aether/visuals/sprite_component.hpp"
 #include "cr/content/levels.hpp"
 #include "cr/features/coins/system.hpp"
 #include "cr/features/movement/system.hpp"
@@ -70,16 +69,16 @@ class CoinRushGame final : public app::Game, public GameApi, public InputWorld {
   // Writes the recorded run to record_path_ (if set) before members tear down.
   ~CoinRushGame() override;
 
-  Result<void> Load(const app::AppContext& ctx) override;
-  void Update(const app::AppContext& ctx, F32 dt) override;
-  void FixedUpdate(const app::AppContext& ctx, F32 dt) override;
+  Result<void> OnInit(const app::AppContext& ctx) override;
+  void OnFrameUpdate(const app::AppContext& ctx, F32 dt) override;
+  void OnFixedUpdate(const app::AppContext& ctx, F32 dt) override;
   RenderFrame Extract(const app::AppContext& ctx) override;
   RenderFrame BuildOverlay(const app::AppContext& ctx) override;
   app::RenderPipeline BuildPipeline() override;
   void PostProcess(const app::AppContext& ctx, TextureHandle scene_color);
 
-  // No Unload override: App::Run destroys this Game while the device is still
-  // alive, so every resource member frees itself in order via RAII.
+  // No OnShutdown override: App::Run destroys this Game while the device is
+  // still alive, so every resource member frees itself in order via RAII.
 
  private:
   Result<void> LoadRenderAssets(const app::AppContext& ctx);
@@ -162,8 +161,7 @@ class CoinRushGame final : public app::Game, public GameApi, public InputWorld {
 
   // Switch screens behind a full-screen fade (the swap happens hidden at full
   // cover). Used for every hard scene change (menu↔play↔result).
-  void TransitionTo(std::unique_ptr<GameScreen> next);
-  [[nodiscard]] bool Transitioning() const { return transition_.Active(); }
+  void TransitionTo(std::unique_ptr<app::GameScreen> next);
 
   // Clip index (AnimatorComponent state) for a clip name, or 0 if absent.
   [[nodiscard]] int ClipState(const std::string& name) const {
@@ -173,7 +171,7 @@ class CoinRushGame final : public app::Game, public GameApi, public InputWorld {
 
   scene::Scene scene_;
 
-  F32 reference_size_ = 0.0f;  // ctx.reference_size (see Load)
+  F32 reference_size_ = 0.0f;  // ctx.reference_size (see OnInit)
 #ifdef AETHER_DEV_TOOLS
 #endif
   resources::ResourceHandle<resources::Texture> coin_tex_;
@@ -203,8 +201,7 @@ class CoinRushGame final : public app::Game, public GameApi, public InputWorld {
   EffectRuntime goal_rt_;
 
   ui::Context ui_;
-  GameStack screens_;
-  ui::Transition transition_;  // full-screen fade between screens
+  app::GameFlow flow_;  // the screen stack and the fade between screens
 
   // Presentation lives in cr_view: the post/lighting/bloom pipeline (Renderer)
   // + the per-object materials (SceneMaterials); the app just owns the units.
@@ -235,7 +232,7 @@ class CoinRushGame final : public app::Game, public GameApi, public InputWorld {
   // = step order); world_.Step runs them, emitting events the view drains.
   GameWorld world_;
   // Registration order = step order. Weather runs FIRST so the wetness it
-  // writes is fresh when movement reads it (see Load).
+  // writes is fresh when movement reads it (see OnInit).
   WeatherSystem weather_;           // 0: wind + rain/snow → wetness/accum
   MovementSystem movement_;         // 1: kinematics
   CoinsSystem coins_system_;        // 2: pickup detection (after movement)
@@ -247,8 +244,8 @@ class CoinRushGame final : public app::Game, public GameApi, public InputWorld {
   std::string record_path_;
   std::string replay_path_;
   std::string shader_dir_;
-  scene::SpriteComponent* exit_sprite_ = nullptr;  // brightens when unlocked
-  int current_level_ = 0;                          // index into the level set
+  visuals::SpriteComponent* exit_sprite_ = nullptr;  // brightens when unlocked
+  int current_level_ = 0;                            // index into the level set
 
   // P5 feedback/juice state (decayed in Extract, drawn by the screens/overlay).
   F32 score_punch_ = 0.0f;  // 1→0 after a pickup: brightens the HUD score +
@@ -266,8 +263,8 @@ class CoinRushGame final : public app::Game, public GameApi, public InputWorld {
   // Keys AND the on-screen button reach jump through here, so neither the
   // keyboard path nor the touch path is the special case.
   input::ActionMap actions_;
-  // Latched in Update for DrawJumpButton, which (like DrawJoystick) is handed
-  // only the ui context and reads presentation state off the game.
+  // Latched in OnFrameUpdate for DrawJumpButton, which (like DrawJoystick) is
+  // handed only the ui context and reads presentation state off the game.
   bool pointer_on_jump_ = false;
   // Set once a touch has been seen; gates the jump button's art AND its binding
   // together, so what cannot be seen cannot be pressed.

@@ -6,11 +6,11 @@
 #include <optional>
 #include <vector>
 
+#include "aether/collision/geometry_query.hpp"
 #include "aether/core/field.hpp"
 #include "aether/core/gpu_handles.hpp"
 #include "aether/core/types.hpp"
-#include "aether/scene_core/geometry_query.hpp"
-#include "aether/scene_core/scene.hpp"
+#include "aether/scene/scene.hpp"
 #include "aether/surface/accumulation_field.hpp"
 #include "aether/weather/rain_field.hpp"
 #include "cr/content/levels.hpp"  // WeatherConfig
@@ -23,8 +23,8 @@ using namespace aether;  // NOLINT(google-build-using-namespace)
 
 class WeatherSystem final : public SimSystem {
  public:
-  // Build the rain/snow producers + collision query ONCE (Load). The spawn band
-  // is framed by the level extents (half_w = half map width, top = above it).
+  // Build the rain/snow producers + collision query ONCE (OnInit). The spawn
+  // band is framed by the level extents (half_w = half map width, top above).
   void Setup(scene::Scene& scene, WorldView& world, TextureHandle particle_tex,
              U32 solid_mask, F32 half_w, F32 top);
 
@@ -50,7 +50,7 @@ class WeatherSystem final : public SimSystem {
   std::unique_ptr<weather::RainField> rain_;
   std::unique_ptr<weather::RainField> snow_;  // L2 falling snow (accumulates)
   surface::AccumulationField accum_;          // snow piled on the ground
-  std::optional<scene::SceneGeometryQuery> geom_;
+  std::optional<collision::SceneGeometryQuery> geom_;
   ValueField<F32> sky_{1.0f};    // open sky (no rain shelter)
   ValueField<F32> cold_{-5.0f};  // sub-zero → snow never melts
   std::vector<weather::Impact> rain_impacts_;

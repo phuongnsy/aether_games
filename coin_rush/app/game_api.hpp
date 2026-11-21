@@ -3,18 +3,15 @@
 #pragma once
 
 #include "aether/app/app.hpp"
+#include "aether/app/game_flow.hpp"
 #include "aether/core/types.hpp"
 #include "aether/resources/font.hpp"
 #include "aether/ui/context.hpp"
-#include "aether/ui/screen.hpp"
 #include "cr/runtime/view_snapshot.hpp"  // PlayHud
 
 namespace game {
 
 using namespace aether;  // NOLINT(google-build-using-namespace)
-
-using GameScreen = ui::Screen<const app::AppContext>;
-using GameStack = ui::ScreenStack<const app::AppContext>;
 
 // The end-of-round summary the result screen shows.
 struct RoundResult {

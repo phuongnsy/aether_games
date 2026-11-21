@@ -41,7 +41,7 @@ void MenuScreen::Animate(const app::AppContext& /*ctx*/, F32 dt) {
   t_ = Approach(t_, 1.0f, dt * 5.0f);
 }
 
-void MenuScreen::BuildUi(const app::AppContext& ctx, ui::Context& ui) {
+void MenuScreen::BuildUI(const app::AppContext& ctx, ui::Context& ui) {
   const F32 e = ease::CubicOut(t_);
   const Vec2 canvas = ui.Canvas();  // responsive design-space size
   const F32 w = canvas.x;
@@ -122,7 +122,7 @@ void PlayScreen::HandleInput(const app::AppContext& ctx) {
   // Coming back from a suspend pauses, and it is checked FIRST so a resume can
   // never be mistaken for gameplay. `Take` consumes, so it fires once.
   if (api_.TakeSuspendPause() || ctx.input.JustPressed(platform::Key::kP)) {
-    Stack().Push(std::make_unique<PauseScreen>(api_));
+    Flow().Push(std::make_unique<PauseScreen>(api_));
   }
 }
 
@@ -130,7 +130,7 @@ void PlayScreen::Update(const app::AppContext& ctx, F32 dt) {
   api_.StepWorld(ctx, dt);
 }
 
-void PlayScreen::BuildUi(const app::AppContext& /*ctx*/, ui::Context& ui) {
+void PlayScreen::BuildUI(const app::AppContext& /*ctx*/, ui::Context& ui) {
   api_.DrawJoystick(ui);
   api_.DrawJumpButton(ui);
   DrawPlayHud(ui, api_.HudState());
@@ -144,7 +144,7 @@ void PlayScreen::BuildUi(const app::AppContext& /*ctx*/, ui::Context& ui) {
     const ui::Rect rect =
         ui.Anchored(ui::Anchor::kTopRight, 96.0f, 44.0f, Vec2{-18.0f, 52.0f});
     if (ui.Button(rect, "II")) {
-      Stack().Push(std::make_unique<PauseScreen>(api_));
+      Flow().Push(std::make_unique<PauseScreen>(api_));
     }
   }
 }
@@ -154,7 +154,7 @@ void PauseScreen::HandleInput(const app::AppContext& ctx) {
   // menu, and leaving it latched would re-pause the moment play resumes.
   (void)api_.TakeSuspendPause();
   if (ctx.input.JustPressed(platform::Key::kP)) {
-    Stack().Pop();
+    Flow().Pop();
   }
 }
 
@@ -163,7 +163,7 @@ void PauseScreen::Animate(const app::AppContext& /*ctx*/, F32 dt) {
   t_ = Approach(t_, target, dt * 8.0f);
 }
 
-void PauseScreen::BuildUi(const app::AppContext& /*ctx*/, ui::Context& ui) {
+void PauseScreen::BuildUI(const app::AppContext& /*ctx*/, ui::Context& ui) {
   const F32 e = ease::CubicOut(t_);
   const Vec2 canvas = ui.Canvas();  // responsive design-space size
   const F32 w = canvas.x;
@@ -185,7 +185,7 @@ void PauseScreen::BuildUi(const app::AppContext& /*ctx*/, ui::Context& ui) {
   ui::Stack column{ui::Rect{.x = bx, .y = my + 84.0f, .w = bw, .h = mh - 84.0f},
                    ui::Axis::kVertical, 8.0f};
   if (ui.Button(column.Take(bh), "Resume") && live) {
-    Stack().Pop();
+    Flow().Pop();
   }
   if (ui.Button(column.Take(bh), "Menu") && live) {
     api_.ToMenu();
@@ -197,7 +197,7 @@ void ResultScreen::Animate(const app::AppContext& /*ctx*/, F32 dt) {
   t_ = Approach(t_, 1.0f, dt * 5.0f);
 }
 
-void ResultScreen::BuildUi(const app::AppContext& /*ctx*/, ui::Context& ui) {
+void ResultScreen::BuildUI(const app::AppContext& /*ctx*/, ui::Context& ui) {
   const F32 e = ease::CubicOut(t_);
   const Vec2 canvas = ui.Canvas();  // responsive design-space size
   const F32 w = canvas.x;

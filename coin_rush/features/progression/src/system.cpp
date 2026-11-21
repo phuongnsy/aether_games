@@ -4,7 +4,7 @@
 #include <variant>
 
 #include "aether/core/math/math.hpp"  // Length
-#include "aether/scene_core/scene.hpp"
+#include "aether/scene/scene.hpp"
 #include "cr/runtime/world_view.hpp"
 
 namespace game {

@@ -4,8 +4,9 @@
 #include <cmath>
 #include <optional>
 
+#include "aether/collision/scene_queries.hpp"
 #include "aether/core/math/geometry.hpp"  // Ray2
-#include "aether/scene_core/scene.hpp"
+#include "aether/scene/scene.hpp"
 #include "cr/features/movement/tuning.hpp"
 #include "cr/runtime/world_view.hpp"
 
@@ -27,12 +28,12 @@ struct WorldCollision final : WorldQuery {
   U32 mask;
 
   [[nodiscard]] Vec2 ResolveCircle(Vec2 center, F32 radius) const override {
-    return scene.ResolveCircle(center, radius, mask);
+    return collision::ResolveCircle(scene, center, radius, mask);
   }
   [[nodiscard]] std::optional<GroundHit> RaycastDown(
       Vec2 origin) const override {
-    const auto hit = scene.Raycast(
-        Ray2{.origin = origin, .direction = Vec2{0.0f, -1.0f}}, mask);
+    const auto hit = collision::Raycast(
+        scene, Ray2{.origin = origin, .direction = Vec2{0.0f, -1.0f}}, mask);
     if (!hit) {
       return std::nullopt;
     }

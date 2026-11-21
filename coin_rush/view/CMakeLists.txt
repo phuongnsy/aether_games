@@ -19,6 +19,7 @@ target_link_libraries(
          aether::app
          aether::ui
          aether::scene
+         aether::visuals
          aether::render
          aether::rhi
          aether::platform

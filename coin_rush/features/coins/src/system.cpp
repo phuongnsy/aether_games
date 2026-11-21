@@ -1,6 +1,7 @@
 #include "cr/features/coins/system.hpp"
 
-#include "aether/scene_core/scene.hpp"
+#include "aether/collision/scene_queries.hpp"
+#include "aether/scene/scene.hpp"
 #include "cr/features/coins/tuning.hpp"
 #include "cr/runtime/world_view.hpp"
 
@@ -17,8 +18,8 @@ void CoinsSystem::Step(StepContext& ctx, const EventList& /*in*/,
   }
   const Vec2 center = p->local.position.xy();
   // OverlapCircle returns a snapshot, so removing coins mid-iteration is safe.
-  for (const scene::NodeId coin :
-       world.Scene().OverlapCircle(center, kPickupRadius, world.CoinMask())) {
+  for (const scene::NodeId coin : collision::OverlapCircle(
+           world.Scene(), center, kPickupRadius, world.CoinMask())) {
     const scene::Node* node = world.Scene().Get(coin);
     if (node == nullptr) {
       continue;

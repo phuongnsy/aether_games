@@ -9,8 +9,8 @@
 #include "aether/effects/particle_system.hpp"
 #include "aether/resources/effect_resource.hpp"
 #include "aether/resources/resource_handle.hpp"
-#include "aether/scene_core/particle_component.hpp"
-#include "aether/scene_core/scene.hpp"
+#include "aether/scene/scene.hpp"
+#include "aether/visuals/particle_component.hpp"
 
 namespace game {
 
@@ -22,7 +22,7 @@ aether::effects::ParticleConfig ToParticleConfig(
 // A runtime instance of an EffectResource: one burst-only ParticleComponent per
 // emitter, fired together at a point (composed effects = several emitters).
 struct EffectRuntime {
-  std::vector<aether::scene::ParticleComponent*> systems;
+  std::vector<aether::visuals::ParticleComponent*> systems;
   std::vector<aether::Usize> counts;
 
   void SpawnAt(aether::Vec2 pos);

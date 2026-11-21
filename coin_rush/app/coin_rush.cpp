@@ -18,11 +18,16 @@
 #include "aether/app/app_events.hpp"
 #include "aether/app/render_pipeline.hpp"
 #include "aether/audio/audio_system.hpp"
+#include "aether/cameras/follow_component.hpp"
+#include "aether/cameras/push_component.hpp"
+#include "aether/cameras/shake_component.hpp"
+#include "aether/collision/collider_component.hpp"
 #include "aether/core/error.hpp"
 #include "aether/core/log.hpp"
 #include "aether/core/math/geometry.hpp"
 #include "aether/core/math/math.hpp"
 #include "aether/core/render_frame.hpp"
+#include "aether/core/sprite_frame.hpp"  // SliceGrid
 #include "aether/core/types.hpp"
 #include "aether/input/input_snapshot.hpp"
 #include "aether/platform/key.hpp"
@@ -36,18 +41,12 @@
 #include "aether/resources/texture.hpp"
 #include "aether/rhi/device.hpp"
 #include "aether/scene/actions.hpp"
-#include "aether/scene/animator_component.hpp"
-#include "aether/scene/sprite_component.hpp"
-#include "aether/scene_core/camera_component.hpp"
-#include "aether/scene_core/collider_component.hpp"
-#include "aether/scene_core/follow_component.hpp"
-#include "aether/scene_core/light_component.hpp"
-#include "aether/scene_core/push_component.hpp"
-#include "aether/scene_core/scene.hpp"
-#include "aether/scene_core/shake_component.hpp"
+#include "aether/scene/camera_component.hpp"
+#include "aether/scene/scene.hpp"
 #include "aether/ui/context.hpp"
-#include "aether/ui/screen.hpp"
-#include "aether/ui/transition.hpp"
+#include "aether/visuals/animator_component.hpp"
+#include "aether/visuals/light_component.hpp"
+#include "aether/visuals/sprite_component.hpp"
 #include "assets.hpp"
 #include "cr/content/levels.hpp"
 #include "cr/features/movement/system.hpp"
@@ -142,13 +141,13 @@ constexpr F32 kButtonMargin = 8.0f;
 namespace game {
 
 // --- CoinRushGame method definitions (class declared in coin_rush.hpp) ------
-Result<void> CoinRushGame::Load(const app::AppContext& ctx) {
+Result<void> CoinRushGame::OnInit(const app::AppContext& ctx) {
   reference_size_ = ctx.reference_size;  // re-applied per arena (fresh Scene)
   // Jump's bindings: two keys and the on-screen button, all equal citizens.
   actions_.Bind(kActionJump, platform::Key::kSpace);
   actions_.Bind(kActionJump, platform::Key::kUp);
-  // The jump REGION is bound on first touch, not here — see Update. A device
-  // with a keyboard never binds it, so the button is neither drawn nor
+  // The jump REGION is bound on first touch, not here — see OnFrameUpdate. A
+  // device with a keyboard never binds it, so the button is neither drawn nor
   // pressable there: an invisible hitbox in a desktop corner is a bug, and
   // it would move every capture digest for a control nobody can see.
   //
@@ -284,12 +283,15 @@ Result<void> CoinRushGame::Load(const app::AppContext& ctx) {
   world_.AddSystem(progress_system_);  // 3: after coins — tally + timer + win
   // Headless captures can't click "Play", so boot straight into gameplay (the
   // autopilot then drives the player); interactive runs open on the menu.
+  std::unique_ptr<app::GameScreen> first;
   if (ctx.Capturing()) {
-    screens_.Push(std::make_unique<PlayScreen>(*this));
+    first = std::make_unique<PlayScreen>(*this);
   } else {
-    screens_.Push(std::make_unique<MenuScreen>(*this));
+    first = std::make_unique<MenuScreen>(*this);
   }
-  screens_.ApplyPending(ctx);
+  if (auto r = flow_.Start(ctx, std::move(first)); !r) {
+    return r;
+  }
   LogInfo("Coin Rush: collect {} coins in {:.0f}s. WASD/drag, P pause.",
           world_.World().Progress().total, kTimeLimit);
   return {};
@@ -310,7 +312,7 @@ Result<void> CoinRushGame::LoadRenderAssets(const app::AppContext& ctx) {
 
 // Frame-rate flow + presentation. Runs before the fixed step, so a screen
 // swap takes effect for this frame's steps; keeps ticking while time is paused.
-void CoinRushGame::Update(const app::AppContext& ctx, F32 dt) {
+void CoinRushGame::OnFrameUpdate(const app::AppContext& ctx, F32 dt) {
   // In UPDATE, so a swap lands on a frame boundary and never between two fixed
   // steps: a step is a pure function of (world, input, dt), and changing the
   // Before the fixed step reads the jump action: the normalized region must
@@ -326,12 +328,7 @@ void CoinRushGame::Update(const app::AppContext& ctx, F32 dt) {
   pointer_on_jump_ =
       touch_bound_ && ctx.input.IsPointerDownInside(
                           JumpButtonPixels(ctx.window.FramebufferSize()));
-  screens_.HandleInput(ctx);
-  // Advance the fade BEFORE ApplyPending so a swap fired at full cover
-  // applies this frame (hidden behind the cover).
-  transition_.Update(dt);
-  screens_.ApplyPending(ctx);
-  screens_.Animate(ctx, dt);  // entry/exit fades — BuildUi stays a pure build
+  flow_.FrameUpdate(ctx, dt);  // input, the fade, swaps, then entry/exit anims
   // Runs on every screen, so a flash fired at round-end still fades over the
   // result screen.
   elapsed_ += dt;
@@ -343,8 +340,8 @@ void CoinRushGame::Update(const app::AppContext& ctx, F32 dt) {
   flash_ = std::max(0.0f, flash_ - dt * 2.2f);              // ~0.45s
 }
 
-void CoinRushGame::FixedUpdate(const app::AppContext& ctx, F32 dt) {
-  screens_.UpdateTop(ctx, dt);
+void CoinRushGame::OnFixedUpdate(const app::AppContext& ctx, F32 dt) {
+  flow_.FixedUpdate(ctx, dt);
 }
 
 // A read of post-step state into the frame snapshot — the material/glow writes
@@ -393,14 +390,16 @@ RenderFrame CoinRushGame::BuildOverlay(const app::AppContext& ctx) {
     ui_.Panel(ui::Rect{.x = 0.0f, .y = 0.0f, .w = cv.x, .h = cv.y},
               Vec4{0.86f, 0.90f, 0.98f, fog * 0.5f});
   }
-  screens_.BuildUi(ctx, ui_);
-  if (flash_ > 0.0f) {  // P5: full-screen feedback flash over the HUD/screen
+  // The screens, then the fade's cover over them.
+  flow_.BuildUI(ctx, ui_);
+  // P5: full-screen feedback flash over the HUD/screen. After the cover, so the
+  // win flash also tints the first frames of the fade to the result screen.
+  if (flash_ > 0.0f) {
     const Vec2 cv = ui_.Canvas();
     ui_.Panel(
         ui::Rect{.x = 0.0f, .y = 0.0f, .w = cv.x, .h = cv.y},
         Vec4{flash_color_.x, flash_color_.y, flash_color_.z, flash_ * 0.5f});
   }
-  transition_.Draw(ui_);  // full-screen fade, over everything
 #ifdef AETHER_DEV_TOOLS
   if (ctx.HudVisible()) {  // scene-graph HUD, toggled together with F3
   }
@@ -428,10 +427,8 @@ void CoinRushGame::PostProcess(const app::AppContext& ctx,
 }
 
 // Fade, then swap the top screen (declared in coin_rush.hpp).
-void CoinRushGame::TransitionTo(std::unique_ptr<GameScreen> next) {
-  transition_.Start(kFadeTime, [this, n = std::move(next)]() mutable {
-    screens_.Replace(std::move(n));
-  });
+void CoinRushGame::TransitionTo(std::unique_ptr<app::GameScreen> next) {
+  (void)flow_.ReplaceWithFade(std::move(next), kFadeTime);
 }
 
 // --- GameApi: the flow + state verbs the screens drive the game through -----
@@ -506,17 +503,17 @@ void CoinRushGame::BuildArena() {
   world_.World().SetPlayer(player_);  // the sim's player handle (rebuilt/round)
   scene_.SetLocalTransform(
       player_, Transform{.position = spawn, .scale = Vec3{1.5f, 1.5f, 1.0f}});
-  auto* ps = scene_.AddComponent<scene::SpriteComponent>(player_);
+  auto* ps = scene_.AddComponent<visuals::SpriteComponent>(player_);
   ps->texture = player_anim_->Page();
   ps->blend = BlendClass::kTranslucent;
   ps->layer = 300;
   // P6: the player carries a warm, faintly flickering light (a torch).
-  auto* plight = scene_.AddComponent<scene::LightComponent>(
+  auto* plight = scene_.AddComponent<visuals::LightComponent>(
       player_, kTorchRadius, Vec3{1.0f, 0.93f, 0.74f}, 2.4f);
   plight->SetFlicker(/*amount=*/0.02f,
                      /*speed=*/5.0f);  // visible torch wobble
   plight->SetCastsShadows(true);       // P6-C: the torch throws wall shadows
-  auto* anim = scene_.AddComponent<scene::AnimatorComponent>(player_);
+  auto* anim = scene_.AddComponent<visuals::AnimatorComponent>(player_);
   for (Usize i = 0; i < player_anim_->Clips().size(); ++i) {
     const resources::AnimationClip& c = player_anim_->Clips()[i];
     anim->AddClip(static_cast<int>(i), c.frames, c.fps, c.loop);
@@ -540,11 +537,11 @@ void CoinRushGame::BuildArena() {
   cam->zoom = kMapZoom;  // inherits the app reference_size (720-tall design)
   // Modular camera effects, composed with follow via the additive offset
   // channel; tuned for the arena scale.
-  auto* shake = scene_.AddComponent<scene::ShakeComponent>(camera_);
+  auto* shake = scene_.AddComponent<cameras::ShakeComponent>(camera_);
   shake->SetParams(/*max_offset=*/14.0f, /*decay=*/2.4f, /*frequency=*/28.0f);
-  auto* push = scene_.AddComponent<scene::PushComponent>(camera_);
+  auto* push = scene_.AddComponent<cameras::PushComponent>(camera_);
   push->SetParams(/*stiffness=*/200.0f, /*damping=*/19.0f, kPushMax);
-  auto* follow = scene_.AddComponent<scene::FollowComponent>(camera_);
+  auto* follow = scene_.AddComponent<cameras::FollowComponent>(camera_);
   follow->target = player_;
   follow->stiffness = 7.0f;
   scene_.SetActiveCamera(camera_);
@@ -552,7 +549,7 @@ void CoinRushGame::BuildArena() {
   // Parallax starfield: a big quad PARENTED to the camera at the lowest layer;
   // its UVs tile the starfield and Extract drifts them with camera motion.
   bg_node_ = scene_.CreateNode(camera_);
-  auto* bg = scene_.AddComponent<scene::SpriteComponent>(bg_node_);
+  auto* bg = scene_.AddComponent<visuals::SpriteComponent>(bg_node_);
   bg->texture = bg_tex_;
   bg->size = kBgSize;
   bg->uv = Rect{.x = 0.0f,
@@ -568,7 +565,7 @@ void CoinRushGame::AddTile(
     U16 layer) {
   const scene::NodeId n = scene_.CreateNode(scene_.Root());
   scene_.SetLocalTransform(n, Transform{.position = pos});
-  auto* s = scene_.AddComponent<scene::SpriteComponent>(n);
+  auto* s = scene_.AddComponent<visuals::SpriteComponent>(n);
   s->texture = tex;
   s->size = Vec2{kTile, kTile};
   s->layer = layer;
@@ -580,12 +577,12 @@ void CoinRushGame::AddTile(
 void CoinRushGame::AddWater(Vec3 pos) {
   const scene::NodeId n = scene_.CreateNode(scene_.Root());
   scene_.SetLocalTransform(n, Transform{.position = pos});
-  auto* s = scene_.AddComponent<scene::SpriteComponent>(n);
+  auto* s = scene_.AddComponent<visuals::SpriteComponent>(n);
   s->texture = ocean_tex_;
   s->size = Vec2{kTile, kTile};
   s->layer = 3;
-  auto* anim = scene_.AddComponent<scene::AnimatorComponent>(n);
-  anim->AddClip(0, resources::SliceGrid(/*cols=*/4, /*rows=*/1),
+  auto* anim = scene_.AddComponent<visuals::AnimatorComponent>(n);
+  anim->AddClip(0, SliceGrid(/*cols=*/4, /*rows=*/1),
                 /*fps=*/8.0f);
   anim->Play(0);
 }
@@ -597,7 +594,7 @@ void CoinRushGame::AddExit(Vec3 pos) {
   const scene::NodeId n = scene_.CreateNode(scene_.Root());
   scene_.SetLocalTransform(
       n, Transform{.position = pos, .scale = Vec3{1.4f, 1.6f, 1.0f}});
-  auto* s = scene_.AddComponent<scene::SpriteComponent>(n);
+  auto* s = scene_.AddComponent<visuals::SpriteComponent>(n);
   s->texture = coin_tex_;
   s->color = Vec4{0.30f, 0.55f, 0.35f, 0.85f};  // locked: dim green
   s->blend = BlendClass::kTranslucent;
@@ -608,13 +605,13 @@ void CoinRushGame::AddExit(Vec3 pos) {
 void CoinRushGame::AddWall(Vec3 pos) {
   const scene::NodeId n = scene_.CreateNode(scene_.Root());
   scene_.SetLocalTransform(n, Transform{.position = pos});
-  auto* s = scene_.AddComponent<scene::SpriteComponent>(n);
+  auto* s = scene_.AddComponent<visuals::SpriteComponent>(n);
   s->texture = wall_tex_;
   s->size = Vec2{kTile, kTile};
   s->layer = 100;
   s->material = scene_materials_.Wall();  // wall normal (occluder for P6-C)
-  auto* col = scene_.AddComponent<scene::ColliderComponent>(n);
-  col->kind = scene::ShapeKind::kBox;
+  auto* col = scene_.AddComponent<collision::ColliderComponent>(n);
+  col->kind = collision::ShapeKind::kBox;
   col->half_extents = Vec2{kTile * 0.5f, kTile * 0.5f};
   col->layer = kLayerWall;
 }
@@ -624,7 +621,7 @@ void CoinRushGame::AddWall(Vec3 pos) {
 void CoinRushGame::SpawnPickupPop(Vec3 pos) {
   const scene::NodeId n = scene_.CreateNode(scene_.Root());
   scene_.SetLocalTransform(n, Transform{.position = pos});
-  auto* s = scene_.AddComponent<scene::SpriteComponent>(n);
+  auto* s = scene_.AddComponent<visuals::SpriteComponent>(n);
   s->texture = coin_tex_;
   s->size = Vec2{kTile * 0.6f, kTile * 0.6f};
   s->blend = BlendClass::kTranslucent;
@@ -639,14 +636,14 @@ void CoinRushGame::SpawnPickupPop(Vec3 pos) {
 void CoinRushGame::AddCoin(Vec3 pos) {
   const scene::NodeId n = scene_.CreateNode(scene_.Root());
   scene_.SetLocalTransform(n, Transform{.position = pos});
-  auto* s = scene_.AddComponent<scene::SpriteComponent>(n);
+  auto* s = scene_.AddComponent<visuals::SpriteComponent>(n);
   s->texture = coin_tex_;
   s->size = Vec2{kTile * 0.6f, kTile * 0.6f};
   s->blend = BlendClass::kTranslucent;
   s->layer = 200;
   s->material = scene_materials_.Coin();  // custom emissive-glow shader (P0)
-  auto* col = scene_.AddComponent<scene::ColliderComponent>(n);
-  col->kind = scene::ShapeKind::kCircle;
+  auto* col = scene_.AddComponent<collision::ColliderComponent>(n);
+  col->kind = collision::ShapeKind::kCircle;
   col->radius = kTile * 0.3f;
   col->layer = kLayerCoin;
   col->trigger = true;
@@ -687,7 +684,7 @@ void CoinRushGame::UpdateCoinGlow() {
     if (node == nullptr) {
       continue;  // collected
     }
-    auto* s = scene_.GetComponent<scene::SpriteComponent>(coin);
+    auto* s = scene_.GetComponent<visuals::SpriteComponent>(coin);
     if (s == nullptr) {
       continue;
     }
@@ -730,7 +727,7 @@ void CoinRushGame::ApplyEvent(const GameEvent& e) {
     }
     coin_rt_.SpawnAt(coin->point);  // vfx_studio coin_pickup.vfx
     SpawnPickupPop(Vec3{coin->point.x, coin->point.y, 0.0f});
-    if (auto* shake = scene_.GetComponent<scene::ShakeComponent>(camera_)) {
+    if (auto* shake = scene_.GetComponent<cameras::ShakeComponent>(camera_)) {
       shake->Shake(0.16f);  // a small knock per coin
     }
   } else if (std::get_if<ExitUnlocked>(&e) != nullptr) {
@@ -750,7 +747,7 @@ void CoinRushGame::ApplyEvent(const GameEvent& e) {
     }
     goal_rt_.SpawnAt(pr.exit_pos);  // vfx_studio goal_explosion.vfx
     TriggerFlash(Vec4{1.0f, 0.86f, 0.42f, 1.0f}, 0.6f);  // gold win flash
-    if (auto* shake = scene_.GetComponent<scene::ShakeComponent>(camera_)) {
+    if (auto* shake = scene_.GetComponent<cameras::ShakeComponent>(camera_)) {
       shake->Shake(0.5f);
     }
     TransitionTo(std::make_unique<ResultScreen>(*this, /*won=*/true));
@@ -808,7 +805,7 @@ void CoinRushGame::UpdatePlayerAnimation(Vec2 dir) {
     }
   }
   const std::string clip = (moving ? "walk_" : "idle_") + last_facing_;
-  if (auto* anim = scene_.GetComponent<scene::AnimatorComponent>(player_)) {
+  if (auto* anim = scene_.GetComponent<visuals::AnimatorComponent>(player_)) {
     anim->Play(ClipState(clip));
   }
 }
@@ -835,7 +832,7 @@ Vec2 CoinRushGame::AdvancePlayer(const app::AppContext& /*ctx*/, F32 dt,
   if (std::abs(blocked.x) > 0.5f) {
     push_target = Vec2{std::clamp(blocked.x, -kPushMax, kPushMax), 0.0f};
   }
-  if (auto* push = scene_.GetComponent<scene::PushComponent>(camera_)) {
+  if (auto* push = scene_.GetComponent<cameras::PushComponent>(camera_)) {
     push->SetTarget(push_target);  // consumed by scene_.Update below
   }
   scene_.Update(dt);
@@ -882,8 +879,8 @@ void CoinRushGame::StepWorld(const app::AppContext& ctx, F32 dt) {
   if (world_.World().Progress().round_over) {
     return;
   }
-  // Weather is the first system in world_.Step (registered in Load), so it runs
-  // just below — no separate weather tick anymore.
+  // Weather is the first system in world_.Step (registered in OnInit), so it
+  // runs just below — no separate weather tick anymore.
   if (!input_) {
     input_ = MakeInputSource(ctx);
   }
@@ -923,13 +920,13 @@ void CoinRushGame::StepWorld(const app::AppContext& ctx, F32 dt) {
 // self-destructing (the P2 motion trail); drawn just under the player.
 void CoinRushGame::SpawnTrailGhost() {
   const scene::Node* p = scene_.Get(player_);
-  const auto* ps = scene_.GetComponent<scene::SpriteComponent>(player_);
+  const auto* ps = scene_.GetComponent<visuals::SpriteComponent>(player_);
   if (p == nullptr || ps == nullptr) {
     return;
   }
   const scene::NodeId n = scene_.CreateNode(scene_.Root());
   scene_.SetLocalTransform(n, p->local);  // same pos + scale as the player
-  auto* s = scene_.AddComponent<scene::SpriteComponent>(n);
+  auto* s = scene_.AddComponent<visuals::SpriteComponent>(n);
   s->texture = ps->texture;
   s->uv = ps->uv;  // snapshot the current animation frame
   s->size = ps->size;
@@ -987,7 +984,7 @@ Vec2 CoinRushGame::DragMove(const app::AppContext& ctx) {
     // rather than a ui widget, so WantsPointer does not cover it, and this is
     // the check that keeps tapping jump from also yanking the stick. Tested as
     // the REGION, not the jump action: the action includes Space, and holding
-    // Space must not stop the mouse dragging. Latched in Update, before steps.
+    // Space must not stop the mouse dragging. Latched each frame, before steps.
     if (pointer_on_jump_) {
       return Vec2{0.0f, 0.0f};
     }
@@ -1034,8 +1031,8 @@ void CoinRushGame::DrawJoystick(ui::Context& ui) {
     return;
   }
   // The stick tracks the mouse (framebuffer pixels); the UI now works in
-  // design units, so convert positions + radii by 1/UiScale.
-  const F32 inv = ui.UiScale() > 0.0f ? 1.0f / ui.UiScale() : 1.0f;
+  // design units, so convert positions + radii by 1/UIScale.
+  const F32 inv = ui.UIScale() > 0.0f ? 1.0f / ui.UIScale() : 1.0f;
   const F32 ax = drag_anchor_.x * inv;
   const F32 ay = drag_anchor_.y * inv;
   const F32 br = kDragRadius * inv;
@@ -1059,10 +1056,10 @@ void CoinRushGame::DrawJumpButton(ui::Context& ui) {
   if (!touch_bound_) {
     return;  // no touch device: the keyboard is the control, this is clutter
   }
-  const F32 inv = ui.UiScale() > 0.0f ? 1.0f / ui.UiScale() : 1.0f;
+  const F32 inv = ui.UIScale() > 0.0f ? 1.0f / ui.UIScale() : 1.0f;
   const Vec2 canvas = ui.Canvas();
   // Design units = normalized * canvas, since the canvas IS the framebuffer
-  // scaled by UiScale.
+  // scaled by UIScale.
   const F32 bx = kJumpButton.x * canvas.x;
   const F32 by = kJumpButton.y * canvas.y;
   const F32 bw = kJumpButton.width * canvas.x;

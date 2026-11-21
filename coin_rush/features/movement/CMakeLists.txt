@@ -8,5 +8,5 @@ add_library(coin_rush::feat_movement ALIAS cr_feat_movement)
 target_include_directories(cr_feat_movement PUBLIC ${COIN_RUSH_INCLUDE_DIR})
 target_link_libraries(
   cr_feat_movement
-  PUBLIC coin_rush::runtime aether::core
+  PUBLIC coin_rush::runtime aether::core aether::collision
   PRIVATE aether_warnings)

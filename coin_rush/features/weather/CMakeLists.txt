@@ -8,5 +8,5 @@ add_library(coin_rush::feat_weather ALIAS cr_feat_weather)
 target_include_directories(cr_feat_weather PUBLIC ${COIN_RUSH_INCLUDE_DIR})
 target_link_libraries(
   cr_feat_weather
-  PUBLIC coin_rush::runtime coin_rush::content aether::core
+  PUBLIC coin_rush::runtime coin_rush::content aether::core aether::collision
   PRIVATE aether_warnings)

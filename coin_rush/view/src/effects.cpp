@@ -44,7 +44,7 @@ EffectRuntime BuildEffect(
   for (const resources::EmitterDef& e : fx->Emitters()) {
     const scene::NodeId n = scene.CreateNode(scene.Root());
     auto* pc =
-        scene.AddComponent<scene::ParticleComponent>(n, ToParticleConfig(e));
+        scene.AddComponent<visuals::ParticleComponent>(n, ToParticleConfig(e));
     pc->System().SetEmitting(false);  // burst-only
     rt.systems.push_back(pc);
     rt.counts.push_back(e.burst_count);

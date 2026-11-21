@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <memory>
 
+#include "aether/app/config_keys.hpp"
 #include "aether/app/web_host.hpp"
 #include "aether/core/config.hpp"
 #include "aether/core/log.hpp"
@@ -36,7 +37,7 @@ int main() {
   // keep their relative paths looks like a filesystem, so nothing above
   // `platform` learns that a browser has no disk (GEA §7.2.2).
   Config config = app::LoadAppConfig(AETHER_ASSET_DIR);
-  config.Set("asset_dir", AETHER_ASSET_DIR);
+  config.Set(app::keys::kAssetDir, AETHER_ASSET_DIR);
 
   const auto result =
       app::RunWeb(std::make_unique<CoinRushGame>(0, "", ""), config);

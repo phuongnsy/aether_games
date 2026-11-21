@@ -3,6 +3,7 @@
 
 #include "aether/app/app.hpp"
 #include "aether/app/command_line.hpp"
+#include "aether/app/config_keys.hpp"
 #include "aether/core/config.hpp"
 #include "aether/core/log.hpp"
 #include "coin_rush.hpp"
@@ -16,7 +17,7 @@ using namespace game;
 
 int main(int argc, char** argv) {
   Config config = app::LoadAppConfig(AETHER_ASSET_DIR);
-  config.Set("asset_dir", AETHER_ASSET_DIR);
+  config.Set(app::keys::kAssetDir, AETHER_ASSET_DIR);
   int start_level = 0;  // so a capture can open a level directly
   app::CommandLine cli("coin_rush", "Coin Rush");
   cli.Option("--level", &start_level, "level to start on");

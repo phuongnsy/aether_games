@@ -50,11 +50,14 @@ aether_add_shell_test(
      ! find '${_game_args}' -path '*/include/*' -name '*.hpp' | sed 's|.*/include/||' | grep -vE '^[^/]+/[^/]+/' | grep ."
 )
 
-# A game's SIM layer links scene_core, never scene — which is what makes "sim
-# links no render libraries" true by construction instead of by convention.
+# A game's SIM layer links nothing that draws — which is what makes "sim links no
+# render libraries" true by construction instead of by convention. Until the
+# 2026-11-14 recut this read "scene_core, never scene"; `aether::scene` is now the
+# core-only graph, so the drawing side is named instead. The name is kept: plans
+# and records cite it.
 #
-# `scene_core_deps_downward` in the engine already proves the LIBRARY carries no
-# render dependency. This proves the CONSUMERS actually use it: the sim layers
+# The engine's configure-time link-closure check already proves the LIBRARIES
+# (scene, collision, cameras) carry no render dependency. This proves the CONSUMERS actually use it: the sim layers
 # named aether::scene for a month while a comment claimed they were headless,
 # because scene pulled resources -> rhi -> bgfx transitively and nothing checked.
 # A grep, because a link interface has no seam a unit test can reach. This is the
@@ -83,7 +86,7 @@ list(JOIN _sim_cmake "' '" _sim_args)
 # `!` would turn that error into a pass.
 aether_add_shell_test(
   game_sim_layers_link_scene_core
-  "grep -nE '^[^#]*aether::(scene|render)\\b' '${_sim_args}'; [ $? -eq 1 ]")
+  "grep -nE '^[^#]*aether::(visuals|spawn|render|resources|rhi|ui|app)\\b' '${_sim_args}'; [ $? -eq 1 ]")
 
 # Both are pure greps over the source tree — headless by definition. The label is
 # not decoration: `pixi run test-headless` filters on it, and an unlabelled gate
