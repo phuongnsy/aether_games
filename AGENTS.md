@@ -4,6 +4,10 @@
 > reference for every rule below — when unsure, read it there first. Scale by adding
 > units, never by fattening existing ones.
 
+**Only `coin_rush` is built.** Hearthfield, Infiltration, Lantern and Tideworn
+moved to [`archive/`](archive/README.md) on 2026-11-21, unbuilt and unchanged.
+What this guide says about them is history.
+
 ## The one rule
 
 A game is a **downstream application**: it depends *down* into `aether::` libraries
@@ -276,10 +280,10 @@ and `add_subdirectory` does the rest. Everything runs through this repo's own
 ```
 pixi run configure           # Debug; also Release / Asan / Tsan / DevOff
 pixi run build               # extra args reach `cmake --build`
-pixi run test                # engine + games; `test-game lantern` for one
+pixi run test                # engine + games; `test-game coin_rush` for one
 pixi run test-headless       # the 1544 cases that need no display
 pixi run coin_rush           # build, then play it (--frames/--capture work)
-pixi run debug hearthfield   # the same binary under gdb
+pixi run debug coin_rush     # the same binary under gdb
 ```
 
 WHAT THAT MANIFEST IS AND IS NOT. It owns `python` and nothing else: every task

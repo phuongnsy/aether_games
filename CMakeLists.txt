@@ -41,13 +41,8 @@ endif()
 add_subdirectory("${AETHER_DIR}" aether)
 
 add_subdirectory(coin_rush)
-add_subdirectory(infiltration)
-add_subdirectory(lantern)
-add_subdirectory(tideworn)
-# hearthfield is SIM-ONLY at H0 -- no app/, no view/, no assets. It is the one
-# game here with no executable, deliberately
-# (aether/docs/plans/2026-08-23-hearthfield-h0-skeleton.md 3e).
-add_subdirectory(hearthfield)
+# Hearthfield, Infiltration, Lantern and Tideworn are in archive/, unbuilt, since
+# 2026-11-21: they predate the engine's scene split (archive/README.md).
 
 # LAST: both gates in here glob the game directories, and one refuses at
 # configure time when its glob collapses, so it must see the games declared.

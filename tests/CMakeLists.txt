@@ -10,6 +10,7 @@
 
 # Every game directory, derived rather than spelled: a new game must edit the
 # top-level CMakeLists.txt to exist at all, which reconfigures and re-globs.
+# One since 2026-11-21: the others are in archive/, which the glob skips.
 file(GLOB _game_dirs RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/.."
      "${CMAKE_CURRENT_SOURCE_DIR}/../*/CMakeLists.txt")
 list(TRANSFORM _game_dirs REPLACE "/CMakeLists.txt$" "")
@@ -21,7 +22,7 @@ list(LENGTH _game_dirs _game_count)
 # reason that had nothing to do with the layout. Same trap AetherTest.cmake's own
 # ARGV comment documents.
 list(JOIN _game_dirs "' '" _game_args)
-if(_game_count LESS 4)
+if(_game_count LESS 1)
   message(
     FATAL_ERROR
       "game_layer_layout found ${_game_count} games — the glob no longer "

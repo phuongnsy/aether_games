@@ -14,7 +14,7 @@
 #   pixi run build             # extra args go to `cmake --build`
 #   pixi run test              # the whole suite; `test-game coin_rush` for one
 #   pixi run coin_rush         # build, then play it
-#   pixi run debug lantern     # build, then the same binary under gdb
+#   pixi run debug coin_rush   # build, then the same binary under gdb
 #
 # The engine is found the way CMakeLists.txt finds it: `AETHER_DIR`, else the
 # sibling checkout.
@@ -42,7 +42,7 @@ python = ">=3.10"
 # Usage: pixi run configure [Debug|Release|Asan|Tsan|DevOff]   (Debug default)
 configure = { cmd = "python tools/dev.py configure", description = "conan + cmake, into _build/<compiler>/<Config> [Debug|Release|Asan|...]" }
 # Build the configured tree. Extra args reach `cmake --build`, which is how you
-# build one game: `pixi run build --target lantern`.
+# build one game: `pixi run build --target coin_rush`.
 build = { cmd = "python tools/dev.py build", description = "build the configured tree (extra args go to cmake --build)" }
 # Engine + games, in parallel. See dev.py's `test` for why it is not the
 # engine's serial spelling.
@@ -60,7 +60,7 @@ test-headless = { cmd = "python tools/dev.py test-headless", depends-on = [
 # it. Usage: pixi run test-game coin_rush
 test-game = { cmd = "python tools/dev.py test-game", depends-on = [
   "build",
-], description = "one game's tests only: test-game <coin_rush|lantern|tideworn|hearthfield>" }
+], description = "one game's tests only: test-game <coin_rush>" }
 # Any executable in the tree by bare name, built first: the games, their test
 # binaries, and the engine's own apps that this tree also builds (`run sandbox`).
 # Usage: pixi run run coin_rush --level 2
@@ -68,28 +68,18 @@ run = { cmd = "python tools/dev.py run", depends-on = [
   "build",
 ], description = "build, then run any binary in the tree by bare name: run <name> [args]" }
 # The same, under gdb (AETHER_DEBUGGER overrides). Linux only — see the
-# platforms comment. Usage: pixi run debug hearthfield
+# platforms comment. Usage: pixi run debug coin_rush
 debug = { cmd = "python tools/dev.py debug", depends-on = [
   "build",
 ], description = "the same, under gdb: debug <name> [args] (needs a gdb on PATH)" }
 
-# The four games, so `pixi task list` answers "what is in this repo?" and each
+# The games, so `pixi task list` answers "what is in this repo?" and each
 # needs no name typed twice. They take the capture harness's named options:
 # `pixi run coin_rush --width 1280 --height 720 --frames 120 --capture shot.png`.
 coin_rush = { cmd = "python tools/dev.py run coin_rush", depends-on = [
   "build",
 ], description = "play Coin Rush" }
-lantern = { cmd = "python tools/dev.py run lantern", depends-on = [
-  "build",
-], description = "play Lantern" }
-tideworn = { cmd = "python tools/dev.py run tideworn", depends-on = [
-  "build",
-], description = "play Tideworn" }
-# hearthfield started sim-only (no app/, no executable) and grew one at H1 —
-# AGENTS.md's "staging order, not a standing exception".
-hearthfield = { cmd = "python tools/dev.py run hearthfield", depends-on = [
-  "build",
-], description = "play Hearthfield" }
+# Lantern, Tideworn and Hearthfield are in archive/ since 2026-11-21.
 
 # The visual gate. ADR-0172 deleted these eleven checks instead of pointing them
 # across the repo boundary, so for a month four games could render anything and
