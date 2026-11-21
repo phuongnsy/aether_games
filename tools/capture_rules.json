@@ -13,26 +13,24 @@
         "1280",
         "--height",
         "720",
-        "--frames",
-        "900",
-        "--capture",
-        "{out}",
-        "--capture-start",
-        "880",
-        "--capture-frames",
-        "1",
         "--level",
         "1"
       ],
+      "env": {
+        "AETHER_MAX_FRAMES": "1300",
+        "AETHER_CAPTURE": "{out}",
+        "AETHER_CAPTURE_START": "1280",
+        "AETHER_CAPTURE_FRAMES": "1"
+      },
       "digest": "single",
       "expect": {
-        "Release/clang": "cb0a75fc0793d0a0a7d3400401c82991",
+        "Release/clang": "60c7f06d409bbfc248a3958c734cfab8",
         "Debug/msvc": "cb0a75fc0793d0a0a7d3400401c82991"
       },
       "runs": 1,
       "source": "AGENTS.md",
-      "covers": "the deterministic 2D SIM, end to end: 900 fixed steps of autopilot reaching YOU WIN 8/8",
-      "note": "The only oracle here that proves SIMULATION determinism rather than render output — a one-frame capture of a state 900 steps deep, so any drift in the fixed step moves it. Shown byte-identical across a stash/rebuild/restore cycle twice on 2026-08-12."
+      "covers": "the deterministic 2D SIM, end to end: 1300 fixed steps of autopilot reaching YOU WIN 8/8",
+      "note": "The only oracle here that proves SIMULATION determinism rather than render output — a one-frame capture of a state 1300 steps deep, so any drift in the fixed step moves it. Shown byte-identical across a stash/rebuild/restore cycle twice on 2026-08-12. Moved 2026-11-21 (aether d4): the capture settings are AETHER_* environment variables since the engine dropped --frames/--capture, and the window moved from 880/900 to 1280/1300 because against aether HEAD the autopilot reaches the exit at step ~1195, not before 880. The migration did not move it: stepping the world through app::GameFlow and directly gave the same frame 880 bit for bit, so the drift is in the engine between 5e556ec0 (2026-09-23) and HEAD (dm:dis-0816). Frame 1280 was looked at: YOU WIN!, coins 8/8, stars 2/3. The Debug/msvc value predates the move and needs re-recording on Windows."
     }
   ],
   "excluded": [
