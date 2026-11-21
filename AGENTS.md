@@ -99,14 +99,17 @@ Practised-but-unwritten is how a layout drifts.
 2. **`view` depends only on `runtime`'s snapshot/event types** — never on features.
 3. **`app` sees everything; nothing depends on `app`.**
 4. **`runtime` + `features` compile and run headless — STRICTLY, since
-   2026-08-20.** A sim library links `aether::scene_core`, whose entire link
-   closure is `{core, effects}`: no `resources`, no `rhi`, no bgfx. It is no longer
-   a pragmatic boundary that a sim merely *runs* headless while transitively
-   pulling a renderer — `game_sim_layers_link_scene_core` fails the build if a sim
-   layer names `aether::scene` or `aether::render`.
+   2026-08-20.** A sim library links `aether::scene` (the node graph, on `core`
+   alone) and `aether::collision` for queries: no `resources`, no `rhi`, no bgfx.
+   It is no longer a pragmatic boundary that a sim merely *runs* headless while
+   transitively pulling a renderer — `game_sim_layers_link_scene_core` fails the
+   build if a sim layer names `aether::visuals`, `spawn`, `render`, `resources`,
+   `rhi`, `ui` or `app`. (Before the 2026-11-14 recut the graph was
+   `aether::scene_core`; that name is now a one-release alias.)
 
    Do NOT reimplement engine collision in game code to dodge this: the queries live
-   in `scene_core` precisely so you do not have to.
+   in `aether::collision` (`collision::Raycast(scene, ray)`) precisely so you do
+   not have to.
 
 ### Enforce the law in CMake, not in review
 
@@ -169,7 +172,9 @@ several systems, route reactions through events, not returned result structs.
   [`engine/app/AGENTS.md`](../engine/app/AGENTS.md).
 - **No screen↔game friendship.** Screens (in `app/`) drive flow through a narrow
   **`GameApi`** (defined in `runtime`) with exactly the verbs needed (`StartLevel`,
-  `PushPause`, `NextLevel`, `RequestQuit`, + read-only state).
+  `PushPause`, `NextLevel`, `RequestQuit`, + read-only state). The screens are
+  `app::GameScreen`s on the game's `app::GameFlow`, which also owns the fade
+  between them; UI inside one screen is a `ui::Page` (coin_rush's `app/screens.hpp`).
 
 ## Determinism & replay (a pillar, not an add-on)
 
@@ -185,7 +190,7 @@ The fixed step is **pure and deterministic**:
 
 ### The fixed-timestep input-latch rule (do not skip)
 
-`app::Run` polls input once per render frame but runs `Game::FixedUpdate` **0..N
+`app::Run` polls input once per render frame but runs `Game::OnFixedUpdate` **0..N
 fixed steps per frame — including zero**, so edge input (`JustPressed`) read *inside*
 the fixed step is dropped intermittently ("sometimes the jump doesn't register").
 The loop latches every frame's edges (after polling, before the steps) into an
@@ -216,22 +221,24 @@ validated in-memory definition — **systems never parse files**.
 - **C++23 + engine conventions** (root `AGENTS.md`): `Result<T>`/no-throw, `.clangd`
   Google naming, why-not-how comments, value semantics. Game code is `namespace
   game`; TUs do `using namespace aether;` (contained per game).
-- **The opening splash is config, not code.** `assets/config.json`'s `splash`
-  block: `enabled`, `preset` (`static` | `cinematic` | `wireframe`), `seconds`,
-  `image`, `wire_image`. `ui-studio brand` writes each game its own `splash.png`
+- **The opening splash is config, not code.** `assets/config.json`'s `Splash`
+  block: `Enabled`, `Preset` (`static` | `cinematic` | `wireframe`), `Seconds`,
+  `Image`, `WireImage` (config keys are PascalCase, `aether/app/config_keys.hpp`). `ui-studio brand` writes each game its own `splash.png`
   + `splash-wire.png` (a game owns its authored assets), and a missing image
   degrades to no logo rather than to a failure. Two things not to be surprised
   by: it is **forced off** for any capturing, deterministic or frame-bounded run,
   because it presents OUTSIDE the frame loop and every oracle keys off frame
-  indices — so `--frames N` gives you no splash by design; and `dev.splash_capture=<prefix>`
-  is the only way to see it, since `--capture` implies a measuring run. A game
+  indices — so `AETHER_MAX_FRAMES=N` gives you no splash by design; and
+  `AETHER_SPLASH_CAPTURE=<prefix>` is the only way to see it, since
+  `AETHER_CAPTURE` implies a measuring run. A game
   wanting its own opening builds one from `app::SplashTimeline` (ADR-0138) —
   `examples/splash_showcase` is the worked example.
-- **Headless capture harness — the acceptance oracle.** NAMED options via
-  `app::CommandLine` (`--width`, `--height`, `--frames`, `--capture`,
-  `--capture-start`, `--capture-frames`, `--level`, + `--record`/`--replay`) — the
-  positional `argv[1..7]` contract is gone and the old form is rejected; when a screenshot
-  path is set, `ctx.Capturing()` boots straight into gameplay via the autopilot
+- **Headless capture harness — the acceptance oracle.** `app::CommandLine` takes
+  `--width`/`--height` and the game's own options (`--level`); a run's frame
+  limit and capture are environment variables (`AETHER_MAX_FRAMES`,
+  `AETHER_CAPTURE`, `AETHER_CAPTURE_START`, `AETHER_CAPTURE_FRAMES`;
+  `aether/app/env_vars.hpp`), which is how `tools/capture_rules.json` spells them.
+  When a screenshot path is set, `ctx.Capturing()` boots straight into gameplay via the autopilot
   script and hides dev UI. After any change: `pixi run build && pixi run test`, then
   capture and eyeball, and (once replay exists) run the replay regression.
 
@@ -282,7 +289,7 @@ pixi run configure           # Debug; also Release / Asan / Tsan / DevOff
 pixi run build               # extra args reach `cmake --build`
 pixi run test                # engine + games; `test-game coin_rush` for one
 pixi run test-headless       # the 1544 cases that need no display
-pixi run coin_rush           # build, then play it (--frames/--capture work)
+pixi run coin_rush           # build, then play it (AETHER_CAPTURE etc. work)
 pixi run debug coin_rush     # the same binary under gdb
 ```
 

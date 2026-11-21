@@ -74,8 +74,8 @@ debug = { cmd = "python tools/dev.py debug", depends-on = [
 ], description = "the same, under gdb: debug <name> [args] (needs a gdb on PATH)" }
 
 # The games, so `pixi task list` answers "what is in this repo?" and each
-# needs no name typed twice. They take the capture harness's named options:
-# `pixi run coin_rush --width 1280 --height 720 --frames 120 --capture shot.png`.
+# needs no name typed twice. The capture harness reads the environment:
+# `AETHER_MAX_FRAMES=120 AETHER_CAPTURE=shot.png pixi run coin_rush --width 1280 --height 720`.
 coin_rush = { cmd = "python tools/dev.py run coin_rush", depends-on = [
   "build",
 ], description = "play Coin Rush" }
