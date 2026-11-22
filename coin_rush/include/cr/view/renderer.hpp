@@ -25,7 +25,7 @@ class Renderer {
                                           const char* shader_dir);
 
   // Stash this frame's camera + lights + items for the deferred passes (called
-  // at the end of the app's Extract, which owns frame assembly).
+  // at the end of the app's BuildRenderFrame, which owns frame assembly).
   void Capture(const RenderFrame& frame) {
     frame_view_ = frame.view;
     frame_lights_ = frame.lights;

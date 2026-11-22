@@ -72,7 +72,7 @@ class CoinRushGame final : public app::Game, public GameApi, public InputWorld {
   Result<void> OnInit(const app::AppContext& ctx) override;
   void OnFrameUpdate(const app::AppContext& ctx, F32 dt) override;
   void OnFixedUpdate(const app::AppContext& ctx, F32 dt) override;
-  RenderFrame Extract(const app::AppContext& ctx) override;
+  RenderFrame BuildRenderFrame(const app::AppContext& ctx) override;
   RenderFrame BuildOverlay(const app::AppContext& ctx) override;
   app::RenderPipeline BuildPipeline() override;
   void PostProcess(const app::AppContext& ctx, TextureHandle scene_color);
@@ -247,7 +247,8 @@ class CoinRushGame final : public app::Game, public GameApi, public InputWorld {
   visuals::SpriteComponent* exit_sprite_ = nullptr;  // brightens when unlocked
   int current_level_ = 0;                            // index into the level set
 
-  // P5 feedback/juice state (decayed in Extract, drawn by the screens/overlay).
+  // P5 feedback/juice state (decayed in BuildRenderFrame, drawn by the
+  // screens/overlay).
   F32 score_punch_ = 0.0f;  // 1→0 after a pickup: brightens the HUD score +
                             // drives the rising "+1" popup
   F32 flash_ = 0.0f;        // full-screen feedback flash intensity, 1→0

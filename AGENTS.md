@@ -162,13 +162,13 @@ several systems, route reactions through events, not returned result structs.
 - The **fixed step lives entirely in `runtime` + `features`** and produces an
   immutable **`ViewSnapshot`** (camera, poses, HUD data — the HUD struct is a
   member) plus the frame's events.
-- **`Extract`/`BuildOverlay` and all render passes live in `view/`**, consuming ONLY
-  the snapshot + drained events. Pass order is composed once in `Game::BuildPipeline`
-  (`aether/app/render_pipeline.hpp`; coin_rush is the worked example). The HUD draws
-  from the snapshot struct (`DrawHud(ui, snapshot.hud)`), never from game state.
-  **A pass never walks the live `Scene`** — under `pipelining` the extract worker is
-  walking it concurrently. Second view (minimap, extra camera): build it in
-  `Extract`, ring it, index with `FrameContext::frame_index` — recipe in
+- **`BuildRenderFrame`/`BuildOverlay` and all render passes live in `view/`**,
+  consuming ONLY the snapshot + drained events. Pass order is composed once in
+  `Game::BuildPipeline` (`aether/app/render_pipeline.hpp`; coin_rush is the worked
+  example). The HUD draws from the snapshot struct (`DrawHud(ui, snapshot.hud)`),
+  never from game state. **A pass never walks the live `Scene`**: it submits the
+  frame it is handed. Second view (minimap, extra camera): build it in
+  `BuildRenderFrame`, keep it in a member, submit it from a pass — recipe in
   [`engine/app/AGENTS.md`](../engine/app/AGENTS.md).
 - **No screen↔game friendship.** Screens (in `app/`) drive flow through a narrow
   **`GameApi`** (defined in `runtime`) with exactly the verbs needed (`StartLevel`,

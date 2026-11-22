@@ -346,7 +346,7 @@ void CoinRushGame::OnFixedUpdate(const app::AppContext& ctx, F32 dt) {
 
 // A read of post-step state into the frame snapshot — the material/glow writes
 // below stay here because they need THIS frame's camera + player positions.
-RenderFrame CoinRushGame::Extract(const app::AppContext& ctx) {
+RenderFrame CoinRushGame::BuildRenderFrame(const app::AppContext& ctx) {
   // Per-object material animation lives in the view's SceneMaterials; the
   // per-coin spotlight (scene-node colour, from player pos) stays here.
   Vec2 cam_pos{0.0f, 0.0f};
@@ -547,7 +547,8 @@ void CoinRushGame::BuildArena() {
   scene_.SetActiveCamera(camera_);
 
   // Parallax starfield: a big quad PARENTED to the camera at the lowest layer;
-  // its UVs tile the starfield and Extract drifts them with camera motion.
+  // its UVs tile the starfield and BuildRenderFrame drifts them with camera
+  // motion.
   bg_node_ = scene_.CreateNode(camera_);
   auto* bg = scene_.AddComponent<visuals::SpriteComponent>(bg_node_);
   bg->texture = bg_tex_;
