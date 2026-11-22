@@ -162,10 +162,10 @@ several systems, route reactions through events, not returned result structs.
 - The **fixed step lives entirely in `runtime` + `features`** and produces an
   immutable **`ViewSnapshot`** (camera, poses, HUD data — the HUD struct is a
   member) plus the frame's events.
-- **`BuildRenderFrame`/`BuildOverlay` and all render passes live in `view/`**,
-  consuming ONLY the snapshot + drained events. Pass order is composed once in
-  `Game::BuildPipeline` (`aether/app/render_pipeline.hpp`; coin_rush is the worked
-  example). The HUD draws from the snapshot struct (`DrawHud(ui, snapshot.hud)`),
+- **The frame and UI builds and all render passes live in `view/`**, consuming
+  ONLY the snapshot + drained events. The game's `OnDraw` draws them in code
+  order: the frame through its `RenderPipeline` member's `Execute`, then the UI
+  (`aether/app/render_pipeline.hpp`; coin_rush is the worked example). The HUD draws from the snapshot struct (`DrawHud(ui, snapshot.hud)`),
   never from game state. **A pass never walks the live `Scene`**: it submits the
   frame it is handed. Second view (minimap, extra camera): build it in
   `BuildRenderFrame`, keep it in a member, submit it from a pass — recipe in
