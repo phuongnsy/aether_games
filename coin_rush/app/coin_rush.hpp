@@ -10,6 +10,7 @@
 
 #include "aether/app/app.hpp"
 #include "aether/app/game_flow.hpp"
+#include "aether/app/render_pipeline.hpp"
 #include "aether/audio/audio_system.hpp"
 #include "aether/core/math/vec.hpp"
 #include "aether/core/render_frame.hpp"
@@ -72,15 +73,17 @@ class CoinRushGame final : public app::Game, public GameApi, public InputWorld {
   Result<void> OnInit(const app::AppContext& ctx) override;
   void OnFrameUpdate(const app::AppContext& ctx, F32 dt) override;
   void OnFixedUpdate(const app::AppContext& ctx, F32 dt) override;
-  RenderFrame BuildRenderFrame(const app::AppContext& ctx) override;
-  RenderFrame BuildOverlay(const app::AppContext& ctx) override;
-  app::RenderPipeline BuildPipeline() override;
+  // The world through the pipeline, then the HUD over it.
+  Result<void> OnDraw(const app::AppContext& ctx) override;
   void PostProcess(const app::AppContext& ctx, TextureHandle scene_color);
 
   // No OnShutdown override: App::Run destroys this Game while the device is
   // still alive, so every resource member frees itself in order via RAII.
 
  private:
+  RenderFrame BuildRenderFrame(const app::AppContext& ctx);
+  RenderFrame BuildOverlay(const app::AppContext& ctx);
+  app::RenderPipeline BuildPipeline();
   Result<void> LoadRenderAssets(const app::AppContext& ctx);
 
   [[nodiscard]] std::span<const std::string_view> CurrentMap() const {
@@ -272,6 +275,8 @@ class CoinRushGame final : public app::Game, public GameApi, public InputWorld {
   bool touch_bound_ = false;
   // Latched from app::AppSuspended, consumed by the play screen.
   bool suspend_pause_ = false;
+  // Last: its passes point at the members above.
+  app::RenderPipeline pipeline_ = BuildPipeline();
 };
 
 }  // namespace game

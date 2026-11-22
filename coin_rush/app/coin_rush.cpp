@@ -344,6 +344,25 @@ void CoinRushGame::OnFixedUpdate(const app::AppContext& ctx, F32 dt) {
   flow_.FixedUpdate(ctx, dt);
 }
 
+Result<void> CoinRushGame::OnDraw(const app::AppContext& ctx) {
+  RenderFrame world;
+  {
+    [[maybe_unused]] const auto t = ctx.TimeDraw(app::kBuildRenderFrame);
+    world = BuildRenderFrame(ctx);
+  }
+  if (auto drawn = pipeline_.Execute(ctx, std::move(world)); !drawn) {
+    return drawn;
+  }
+  // The label is sticky, so name this pass or it reports as the last world
+  // pass; clear must be false, or this pass wipes the world under it.
+  if (const RenderFrame ui = BuildOverlay(ctx); !ui.items.empty()) {
+    [[maybe_unused]] const auto t = ctx.TimeDraw(app::kOverlay);
+    ctx.device.SetPassLabel("overlay");
+    ctx.renderer.Submit(ui, {}, 0x000000ff, /*clear=*/false);
+  }
+  return {};
+}
+
 // A read of post-step state into the frame snapshot — the material/glow writes
 // below stay here because they need THIS frame's camera + player positions.
 RenderFrame CoinRushGame::BuildRenderFrame(const app::AppContext& ctx) {
