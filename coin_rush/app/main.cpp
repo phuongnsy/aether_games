@@ -4,6 +4,7 @@
 #include "aether/app/app.hpp"
 #include "aether/app/command_line.hpp"
 #include "aether/app/config_keys.hpp"
+#include "aether/platform/file_system.hpp"
 #include "aether/core/config.hpp"
 #include "aether/core/log.hpp"
 #include "coin_rush.hpp"
@@ -16,7 +17,17 @@ using namespace aether;
 using namespace game;
 
 int main(int argc, char** argv) {
-  Config config = app::LoadAppConfig(AETHER_ASSET_DIR);
+  auto assets = platform::CreateFileSystem(AETHER_ASSET_DIR);
+  if (!assets) {
+    LogError("coin_rush: {}", assets.error().message);
+    return EXIT_FAILURE;
+  }
+  auto loaded = app::LoadAppConfig(**assets, "config.json");
+  if (!loaded) {
+    LogError("coin_rush: {}", loaded.error().message);
+    return EXIT_FAILURE;
+  }
+  Config config = std::move(*loaded);
   config.Set(app::keys::kAssetDir, AETHER_ASSET_DIR);
   int start_level = 0;  // so a capture can open a level directly
   app::CommandLine cli("coin_rush", "Coin Rush");

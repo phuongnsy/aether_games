@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "aether/app/config_keys.hpp"
+#include "aether/platform/file_system.hpp"
 #include "aether/app/web_host.hpp"
 #include "aether/core/config.hpp"
 #include "aether/core/log.hpp"
@@ -36,7 +37,17 @@ int main() {
   // unchanged from the desktop `main`: a preloaded archive whose virtual files
   // keep their relative paths looks like a filesystem, so nothing above
   // `platform` learns that a browser has no disk (GEA §7.2.2).
-  Config config = app::LoadAppConfig(AETHER_ASSET_DIR);
+  auto assets = platform::CreateFileSystem(AETHER_ASSET_DIR);
+  if (!assets) {
+    LogError("coin_rush: {}", assets.error().message);
+    return EXIT_FAILURE;
+  }
+  auto loaded = app::LoadAppConfig(**assets, "config.json");
+  if (!loaded) {
+    LogError("coin_rush: {}", loaded.error().message);
+    return EXIT_FAILURE;
+  }
+  Config config = std::move(*loaded);
   config.Set(app::keys::kAssetDir, AETHER_ASSET_DIR);
 
   const auto result =

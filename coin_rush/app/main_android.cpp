@@ -5,6 +5,7 @@
 
 #include "aether/app/android_host.hpp"
 #include "aether/app/config_keys.hpp"
+#include "aether/platform/file_system.hpp"
 #include "aether/core/config.hpp"
 #include "aether/core/log.hpp"
 #include "coin_rush.hpp"
@@ -28,7 +29,18 @@ extern "C" void android_main(struct android_app* app) {
   const std::string assets = *staged + "/assets";
   const std::string shaders = *staged + "/shaders";
 
-  Config config = app::LoadAppConfig(assets);
+  auto fs = platform::CreateFileSystem(assets);
+  if (!fs) {
+    LogError("Coin Rush: cannot open the staged assets: {}",
+             fs.error().message);
+    return;
+  }
+  auto loaded = app::LoadAppConfig(**fs, "config.json");
+  if (!loaded) {
+    LogError("Coin Rush: config.json: {}", loaded.error().message);
+    return;
+  }
+  Config config = std::move(*loaded);
   config.Set(app::keys::kAssetDir, assets);
 
   const auto result = app::RunAndroid(
