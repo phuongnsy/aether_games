@@ -42,7 +42,7 @@ ROOT = TOOLS.parent
 # whatever `--source` it was given, so this repo and the engine never share a
 # tree or a `current` (see its --source comment).
 BUILD = ROOT / "_build" / "current"
-GAMES = ("coin_rush",)  # the rest are in archive/, unbuilt
+GAMES = ("coin_rush",)  # the other four went on 2026-11-27 (git: 0511da5)
 
 
 def engine() -> Path:

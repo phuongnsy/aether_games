@@ -10,7 +10,7 @@
 
 # Every game directory, derived rather than spelled: a new game must edit the
 # top-level CMakeLists.txt to exist at all, which reconfigures and re-globs.
-# One since 2026-11-21: the others are in archive/, which the glob skips.
+# One since 2026-11-21, when the other four were archived; deleted 2026-11-27.
 file(GLOB _game_dirs RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/.."
      "${CMAKE_CURRENT_SOURCE_DIR}/../*/CMakeLists.txt")
 list(TRANSFORM _game_dirs REPLACE "/CMakeLists.txt$" "")

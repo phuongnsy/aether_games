@@ -5,8 +5,10 @@
 > units, never by fattening existing ones.
 
 **Only `coin_rush` is built.** Hearthfield, Infiltration, Lantern and Tideworn
-moved to [`archive/`](archive/README.md) on 2026-11-21, unbuilt and unchanged.
-What this guide says about them is history.
+were archived on 2026-11-21 and deleted on 2026-11-27; they last built against
+a pre-scene-split engine. `git checkout 0511da5 -- archive` restores all four
+whole, with their capture oracles, model contract and asset rules. What this
+guide says about them is history.
 
 ## The one rule
 

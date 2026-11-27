@@ -41,8 +41,9 @@ endif()
 add_subdirectory("${AETHER_DIR}" aether)
 
 add_subdirectory(coin_rush)
-# Hearthfield, Infiltration, Lantern and Tideworn are in archive/, unbuilt, since
-# 2026-11-21: they predate the engine's scene split (archive/README.md).
+# Hearthfield, Infiltration, Lantern and Tideworn were archived on 2026-11-21
+# and deleted on 2026-11-27: they predate the engine's scene split. They are
+# still in git at 0511da5 if one is ever wanted back.
 
 # LAST: both gates in here glob the game directories, and one refuses at
 # configure time when its glob collapses, so it must see the games declared.
